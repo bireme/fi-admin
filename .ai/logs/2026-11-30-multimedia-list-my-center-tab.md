@@ -31,3 +31,8 @@ Added a "Medias of my center" tab to the multimedia list (`/multimedia/`), betwe
 - `make dev_test_app app=multimedia`: 32 tests OK.
 - `make dev_test`: green, 258 tests (253 before plus 5 new), 5 skipped.
 - Pending: a manual browser check of the tab on `/multimedia/` (active state, count, other users' media from the same CC, search staying on the tab, pt_BR/es labels).
+
+## Completion
+
+- Committed as `ebb5ed87` and opened as PR #1594, then merged into `main` locally and pushed.
+- Manual browser check of the tab is still pending; it wasn't done before merge.
