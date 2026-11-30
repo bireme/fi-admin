@@ -4741,6 +4741,10 @@ msgid "My medias"
 msgstr "Minhas mídias"
 
 #: templates/multimedia/media_list.html:44
+msgid "Medias of my center"
+msgstr "Mídias do meu centro"
+
+#: templates/multimedia/media_list.html:44
 msgid "All medias"
 msgstr "Todas as mídias"
 

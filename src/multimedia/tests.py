@@ -1,6 +1,8 @@
 #-*- coding: utf-8 -*-
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
 from django.test.client import Client
 from model_bakery import baker
 
@@ -289,6 +291,8 @@ class MultimediaListViewTest(BaseTestCase):
 
     def setUp(self):
         super(MultimediaListViewTest, self).setUp()
+        # additional_user_info caches profile data per user id
+        cache.clear()
         self.media_type = MediaType.objects.create(acronym='video', name='Video')
         self.thematic_area = ThematicArea.objects.create(acronym='LISBR1.1', name='Teste')
 
@@ -328,6 +332,93 @@ class MultimediaListViewTest(BaseTestCase):
         response = self.client.get('/multimedia/', {'filter_owner': '*'})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['object_list'].count(), 2)
+
+    def test_media_list_filter_owner_center(self):
+        user = self.login_editor()
+        user2 = User.objects.create_user('user2', 'user2@test.com', 'user2')
+        user3 = User.objects.create_user('user3', 'user3@test.com', 'user3')
+
+        Media.objects.create(
+            status=0, title='Media do editor', media_type=self.media_type,
+            link='http://example.com', created_by=user, cooperative_center_code='BR1.1',
+        )
+        Media.objects.create(
+            status=0, title='Media do user2', media_type=self.media_type,
+            link='http://example.com', created_by=user2, cooperative_center_code='BR1.1',
+        )
+        Media.objects.create(
+            status=0, title='Media do user3', media_type=self.media_type,
+            link='http://example.com', created_by=user3, cooperative_center_code='PY3.1',
+        )
+
+        response = self.client.get('/multimedia/', {'filter_owner': 'center'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['object_list'].count(), 2)
+        self.assertContains(response, 'Media do editor')
+        self.assertContains(response, 'Media do user2')
+        self.assertNotContains(response, 'Media do user3')
+
+    def test_media_list_filter_owner_center_user_without_cc(self):
+        user = User.objects.create_user('nocc', 'nocc@test.com', 'nocc')
+        user.profile.data = '{"user_id": 1, "service_role": [{"Multimedia": "edi"}], "ccs": [], "networks": []}'
+        user.profile.save()
+        self.client.login(username='nocc', password='nocc')
+
+        Media.objects.create(
+            status=0, title='Media sem CC', media_type=self.media_type,
+            link='http://example.com', created_by=user, cooperative_center_code='',
+        )
+
+        response = self.client.get('/multimedia/', {'filter_owner': 'center'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['object_list'].count(), 0)
+        self.assertNotContains(response, 'Media sem CC')
+
+    def test_media_list_filter_owner_center_with_status(self):
+        user = self.login_editor()
+        user2 = User.objects.create_user('user2', 'user2@test.com', 'user2')
+
+        Media.objects.create(
+            status=0, title='Pending media', media_type=self.media_type,
+            link='http://example.com', created_by=user, cooperative_center_code='BR1.1',
+        )
+        Media.objects.create(
+            status=1, title='Admitted media', media_type=self.media_type,
+            link='http://example.com', created_by=user2, cooperative_center_code='BR1.1',
+        )
+        Media.objects.create(
+            status=1, title='Admitted PY media', media_type=self.media_type,
+            link='http://example.com', created_by=user2, cooperative_center_code='PY3.1',
+        )
+
+        response = self.client.get('/multimedia/', {'filter_owner': 'center', 'filter_status': '1'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['object_list'].count(), 1)
+        self.assertContains(response, 'Admitted media')
+        self.assertNotContains(response, 'Pending media')
+        self.assertNotContains(response, 'Admitted PY media')
+
+    def test_media_list_center_tab_rendered(self):
+        self.login_editor()
+
+        response = self.client.get('/multimedia/', {'filter_owner': 'center'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "filter_owner('center')")
+        self.assertContains(response, '<input type="hidden" name="filter_owner" value="center"/>', html=False)
+
+    def test_media_list_center_go_to_page_keeps_tab(self):
+        user = self.login_editor()
+        for i in range(settings.ITEMS_PER_PAGE + 1):
+            Media.objects.create(
+                status=0, title='Media %s' % i, media_type=self.media_type,
+                link='http://example.com', created_by=user, cooperative_center_code='BR1.1',
+            )
+
+        response = self.client.get('/multimedia/', {'filter_owner': 'center'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['paginator'].num_pages, 2)
+        # "Go to page" form must preserve the center tab
+        self.assertContains(response, '<input type="hidden" name="filter_owner" value="center">', html=False)
 
     # -- Status filtering --
 
