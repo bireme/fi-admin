@@ -68,11 +68,19 @@ class MultimediaListView(LoginRequiredView, ListView):
         if self.actions['order'] == "-":
             object_list = object_list.order_by("%s%s" % (self.actions["order"], self.actions["orderby"]))
 
-        if self.restrict_by_user and self.actions['filter_owner'] != "*":
-            object_list = object_list.filter(created_by=self.request.user)
+        filter_owner = self.actions['filter_owner']
 
-        elif self.actions['filter_owner'] == "*":
-            object_list = object_list.all()
+        # filter by cooperative center of current user (empty list if user has no CC)
+        if self.restrict_by_user and filter_owner == 'center':
+            user_cc = additional_user_info(self.request).get('user_cc')
+            if user_cc:
+                object_list = object_list.filter(cooperative_center_code=user_cc)
+            else:
+                object_list = object_list.none()
+
+        # filter by current user (default)
+        elif self.restrict_by_user and filter_owner != '*':
+            object_list = object_list.filter(created_by=self.request.user)
 
         return object_list
 

@@ -1,4 +1,4 @@
-# Current Feature: Conditional Robots noindex for Staging
+# Current Feature: Multimedia List "Medias of my center" Tab
 
 ## Status
 
@@ -6,26 +6,28 @@ Completed
 
 ## Goals
 
-- nginx sends `X-Robots-Tag: noindex, nofollow` only when `BLOCK_ROBOTS=true` (exact value); unset/empty/`false` sends no header, so prod `.env` needs no change
-- `BLOCK_ROBOTS` is independent of `USE_AUTHENTICATION` and lives in the root `.env` (compose interpolation)
-- Same conditional mechanism as basic auth (spec 008): new `conf/nginx/templates/robots.conf.template` with `map "${BLOCK_ROBOTS}" $robots_tag { default ""; true "noindex, nofollow"; }`, rendered to `/etc/nginx/robots.conf` by the nginx image's envsubst
-- `www-static` (`conf/nginx/app/app.conf`) and `www-docs` (`conf/nginx/docs/docs.conf`) both `include /etc/nginx/robots.conf;` and set `add_header X-Robots-Tag $robots_tag always;` at server level — covering every path (incl. `/static/`, `/api/` redirect, uploaded PDFs) and error responses
-- `docker-compose.yml`: `BLOCK_ROBOTS=${BLOCK_ROBOTS:-}` on both services; `www-docs` mounts only `robots.conf.template` (not the auth template) and sets `NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx`
-- No `robots.txt`, no HTML meta tags; API stack untouched; existing security headers unchanged
-- Verified locally with throwaway `nginx:1.30-alpine` containers (header present on all paths when on, absent when off, `nginx -t` OK, independent of auth); `docker compose config -q` OK; `make dev_test` green
-- `.env-TEMPLATE` and README updated; log written in `.ai/logs/`; staging curl check after deploy
+- New "Medias of my center" tab on `/multimedia/` (`filter_owner=center`), placed between "My medias" and "All medias"; "My medias" stays the default
+- `MultimediaListView.get_queryset` (`src/multimedia/views.py`): `center` filters `cooperative_center_code=additional_user_info(request)['user_cc']`; empty user CC → `.none()`; only when `restrict_by_user` (Media list)
+- `src/templates/multimedia/media_list.html`: new tab with active state + `paginator.count` badge; search form preserves `filter_owner=center` via hidden input
+- Status, search, thematic, collection, CC advanced filter, pagination and ordering keep working on the center tab
+- MediaType and MediaCollection lists unchanged
+- i18n: "Medias of my center" → pt_BR "Mídias do meu centro", es "Medios de mi centro" (`make dev_update_translations` / `make dev_compile_translations`)
+- Tests in `MultimediaListViewTest`: same-CC records from other users included, other CCs excluded, user without CC → empty, center + status filter; `make dev_test` green
+- Log written in `.ai/logs/`
 
 ## Notes
 
-- Spec: [009-conditional-robots-noindex-staging.md](.ai/features/009-conditional-robots-noindex-staging.md)
-- Builds on spec 008 / PR #1587 — branch from `feature/conditional-http-basic-auth-for-staging`; PR targets it (or `main` once #1587 is merged)
-- nginx omits `add_header` when the value is empty → `default ""` means no header when off
-- `add_header` inheritance: server-level headers apply only to locations without their own `add_header`; currently no location in `app.conf`/`docs.conf` defines any — keep it that way (or repeat the header)
-- Separate template file because `www-docs` doesn't define `USE_AUTHENTICATION`: envsubst would leave `${USE_AUTHENTICATION}` literal and nginx would fail on the unknown variable
-- No `robots.txt`: `Disallow: /` prevents crawlers from seeing `noindex`, so known URLs could stay indexed
+- Spec: [010-multimedia-list-my-center-tab.md](.ai/features/010-multimedia-list-my-center-tab.md)
+- Reference implementation: `filter_owner == 'center'` branch in `BiblioRefGenericListView.get_queryset` (`src/biblioref/views.py`) and tabs in `src/templates/biblioref/reference_list.html`
+- `Media.cooperative_center_code` is populated from the creator's profile `cc` by `src/log/middleware.py` on save — no data migration needed
+- Tab JS: `filter_owner(owner)` in `src/static/js/actions.js` submits the hidden `actions` form (already carries `filter_owner`, so ordering keeps the tab); pagination arrows `page()` submit the `search` form and "Go to page" is a separate form — both need the `center` hidden input
 - Use Makefile targets for all build/test/manage commands (CLAUDE.md)
-- Result 2026-11-11: implemented; verified locally (6 auth×robots combinations on app, on/off on docs, header on 200/302/401/404/502, security headers kept); `docker compose config -q` OK; `make dev_test` green (253 tests, 5 skipped); pending: staging curl check after deploy
-- Log: [2026-11-11-conditional-robots-noindex-staging.md](.ai/logs/2026-11-11-conditional-robots-noindex-staging.md)
+- Result 2026-11-30: implemented on `feature/multimedia-list-medias-of-my-center-tab`; `make dev_test` green (258 tests, 5 skipped; 5 new); `.po` kept to the 2 new entries only (makemessages churn discarded); pending: manual browser check
+- Log: [2026-11-30-multimedia-list-my-center-tab.md](.ai/logs/2026-11-30-multimedia-list-my-center-tab.md)
+
+## Detailed Plan
+
+[024-multimedia-list-my-center-tab.md](.ai/plans/024-multimedia-list-my-center-tab.md)
 
 ## History
 
@@ -60,3 +62,6 @@ Completed
 - 2026-11-11: Loaded "Conditional Robots noindex for Staging" — following spec [009-conditional-robots-noindex-staging.md](.ai/features/009-conditional-robots-noindex-staging.md)
 - 2026-11-11: Starting "Conditional Robots noindex for Staging" on `feature/conditional-robots-noindex-for-staging` (from `feature/conditional-http-basic-auth-for-staging`) — following spec [009-conditional-robots-noindex-staging.md](.ai/features/009-conditional-robots-noindex-staging.md)
 - 2026-11-11: Completed "Conditional HTTP Basic Auth for Staging" — squash-merged to `main` (PR #1587); commit `8903aad8`
+- 2026-11-11: Completed "Conditional Robots noindex for Staging" — commits `ee9d038f`, `0961f8f3` on `main`; follow-up `f439ca82` removed the header from `www-docs` (PR #1590)
+- 2026-11-30: Loaded "Multimedia List 'Medias of my center' Tab" — following spec [010-multimedia-list-my-center-tab.md](.ai/features/010-multimedia-list-my-center-tab.md)
+- 2026-11-30: Starting "Multimedia List 'Medias of my center' Tab" on `feature/multimedia-list-medias-of-my-center-tab` — following plan [024-multimedia-list-my-center-tab.md](.ai/plans/024-multimedia-list-my-center-tab.md)
