@@ -2,16 +2,9 @@
 
 # Makefile for managing Docker Compose environments for fi-admin application
 IMAGE_NAME=bireme/fi-admin
-BASE_VERSION := $(shell git describe --tags --long --always \
+APP_VERSION := $(shell git describe --tags --long --always \
 	| sed 's/-g[[:xdigit:]]\{7,\}$$//' \
 	| sed 's/-/./g')
-
-BRANCH_NAME := $(shell git branch --show-current \
-	| sed 's#[^a-zA-Z0-9._-]#-#g')
-
-APP_VERSION ?= $(strip $(if $(filter main,$(BRANCH_NAME)),\
-	$(BASE_VERSION),\
-	$(BRANCH_NAME)))
 
 TAG_LATEST=$(IMAGE_NAME):latest
 
