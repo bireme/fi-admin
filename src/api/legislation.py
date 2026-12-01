@@ -12,10 +12,15 @@ from api.tastypie_custom import CustomResource
 
 from main.models import Descriptor, ResourceThematic
 from attachments.models import Attachment
-from leisref.models import Act, ActURL, Database
+from leisref.models import Act, ActURL, ActRelationship, Database
 
+import json
 import urllib
 from api.search_service import search_service_request, duplicate_response_to_match
+
+# status of acts that can be exposed as relationship targets: -2 (Related) and 1 (Published)
+PUBLIC_ACT_STATUS = [-2, 1]
+
 
 class LeisrefResource(CustomResource):
 
@@ -114,6 +119,27 @@ class LeisrefResource(CustomResource):
         bundle.data['thematic_areas'] = [{'code': thematic.thematic_area.acronym, 'text': thematic.thematic_area.name} for thematic in thematic_areas]
         bundle.data['indexed_database'] = [database.acronym for database in indexed_database_list]
 
+        # add relationships between acts (active: this act -> other act; passive: other act -> this act)
+        active_relations = (ActRelationship.objects
+                            .filter(act_related=bundle.obj, act_referred__status__in=PUBLIC_ACT_STATUS)
+                            .select_related('relation_type', 'act_referred__act_type')
+                            .order_by('order', 'id'))
+        passive_relations = (ActRelationship.objects
+                             .filter(act_referred=bundle.obj, act_related__status__in=PUBLIC_ACT_STATUS)
+                             .select_related('relation_type', 'act_related__act_type')
+                             .order_by('order', 'id'))
+
+        bundle.data['relationship_active'] = [
+            self.dict2json(self.relationship_dict(rel, rel.act_referred,
+                                                  rel.relation_type.get_label_present_translations()))
+            for rel in active_relations if rel.act_referred is not None
+        ]
+        bundle.data['relationship_passive'] = [
+            self.dict2json(self.relationship_dict(rel, rel.act_related,
+                                                  rel.relation_type.get_label_past_translations()))
+            for rel in passive_relations if rel.act_related is not None
+        ]
+
         # add fields to output
         if bundle.obj.act_type:
             bundle.data['act_type'] = "|".join(bundle.obj.act_type.get_translations())
@@ -167,3 +193,18 @@ class LeisrefResource(CustomResource):
 
 
         return bundle
+
+    def relationship_dict(self, relation, other_act, label_translations):
+        return {
+            '_i': "|".join(label_translations),
+            '_y': "|".join(other_act.act_type.get_translations()) if other_act.act_type else '',
+            '_n': other_act.act_number,
+            '_d': other_act.issue_date.isoformat() if other_act.issue_date else '',
+            '_a': relation.act_apparatus,
+            '_t': other_act.title,
+            '_w': 'leisref.act.{}'.format(other_act.id),
+        }
+
+    def dict2json(self, raw_dict):
+        clean_dict = {k: v for k, v in raw_dict.items() if v}
+        return json.dumps(clean_dict, ensure_ascii=False)

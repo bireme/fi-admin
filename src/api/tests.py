@@ -14,6 +14,7 @@ The `search` endpoints talk to an external service through
 SearchEndpointTests below, with the HTTP call mocked. `get_last_id`
 is still not covered.
 """
+import datetime
 import json
 from unittest import mock
 
@@ -234,6 +235,103 @@ class LeisrefApiTests(ApiTestBase):
         returned_ids = [obj['id'] for obj in payload['objects']]
         self.assertIn(act_indexed.pk, returned_ids)
         self.assertNotIn(act_not_indexed.pk, returned_ids)
+
+    # -- relationship_active / relationship_passive ---------------------------
+    def make_act(self, **kwargs):
+        if not hasattr(self, '_act_region'):
+            self._act_region = baker.make('leisref.ActCountryRegion', name='Brasil', language='pt-br')
+            self._act_type = baker.make('leisref.ActType', name='Lei', language='pt-br')
+        defaults = {'status': 1, 'scope_region': self._act_region, 'act_type': self._act_type,
+                    'act_number': '', 'title': '', 'issue_date': None}
+        defaults.update(kwargs)
+        return baker.make('leisref.Act', **defaults)
+
+    def make_relation(self, act_related, act_referred, **kwargs):
+        if not hasattr(self, '_relation_type'):
+            self._relation_type = baker.make('leisref.ActRelationType', name='Revoga', language='pt-br',
+                                             label_present='Revoga', label_past='Revogado por',
+                                             scope_region=None)
+        defaults = {'act_apparatus': '', 'order': 0}
+        defaults.update(kwargs)
+        return baker.make('leisref.ActRelationship', act_related=act_related, act_referred=act_referred,
+                          relation_type=self._relation_type, **defaults)
+
+    def get_relationships(self, act):
+        response = self.client.get('{}{}/'.format(self.url, act.pk), {'format': 'json'})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        return ([json.loads(item) for item in data['relationship_active']],
+                [json.loads(item) for item in data['relationship_passive']])
+
+    def test_relationship_fields_present_when_empty(self):
+        response = self.client.get('{}{}/'.format(self.url, self.act.pk), {'format': 'json'})
+        data = response.json()
+        self.assertEqual(data['relationship_active'], [])
+        self.assertEqual(data['relationship_passive'], [])
+
+    def test_relationship_active_and_passive(self):
+        act_a = self.make_act(act_number='100', title='Act A')
+        act_b = self.make_act(act_number='8080', title='Act B', issue_date=datetime.date(1990, 9, 19))
+        self.make_relation(act_a, act_b, act_apparatus='art. 2')
+
+        active, passive = self.get_relationships(act_a)
+        self.assertEqual(passive, [])
+        self.assertEqual(active, [{
+            '_i': 'pt-br~Revoga',
+            '_y': 'pt-br^Lei',
+            '_n': '8080',
+            '_d': '1990-09-19',
+            '_a': 'art. 2',
+            '_t': 'Act B',
+            '_w': 'leisref.act.{}'.format(act_b.pk),
+        }])
+
+        active, passive = self.get_relationships(act_b)
+        self.assertEqual(active, [])
+        self.assertEqual(len(passive), 1)
+        self.assertEqual(passive[0]['_i'], 'pt-br~Revogado por')
+        self.assertEqual(passive[0]['_y'], 'pt-br^Lei')
+        self.assertEqual(passive[0]['_n'], '100')
+        self.assertEqual(passive[0]['_t'], 'Act A')
+        self.assertEqual(passive[0]['_w'], 'leisref.act.{}'.format(act_a.pk))
+
+    def test_relationship_passive_uses_related_act_type(self):
+        other_type = baker.make('leisref.ActType', name='Decreto', language='pt-br')
+        act_a = self.make_act(act_type=other_type)
+        act_b = self.make_act()
+        self.make_relation(act_a, act_b)
+
+        _, passive = self.get_relationships(act_b)
+        self.assertEqual(passive[0]['_y'], 'pt-br^Decreto')
+
+    def test_relationship_hides_non_public_acts(self):
+        act = self.make_act()
+        visible = self.make_act(status=-2)
+        for status in (-1, 2, 3):
+            self.make_relation(act, self.make_act(status=status))
+        self.make_relation(act, visible)
+
+        active, _ = self.get_relationships(act)
+        self.assertEqual([item['_w'] for item in active], ['leisref.act.{}'.format(visible.pk)])
+
+    def test_relationship_ordering(self):
+        act = self.make_act()
+        second = self.make_act()
+        first = self.make_act()
+        self.make_relation(act, second, order=2)
+        self.make_relation(act, first, order=1)
+
+        active, _ = self.get_relationships(act)
+        self.assertEqual([item['_w'] for item in active],
+                         ['leisref.act.{}'.format(first.pk), 'leisref.act.{}'.format(second.pk)])
+
+    def test_relationship_drops_empty_subfields(self):
+        act = self.make_act()
+        target = self.make_act(title='Only title')
+        self.make_relation(act, target)
+
+        active, _ = self.get_relationships(act)
+        self.assertEqual(set(active[0].keys()), {'_i', '_y', '_t', '_w'})
 
 
 # ---------------------------------------------------------------------------

@@ -1,33 +1,30 @@
-# Current Feature: Multimedia List "Medias of my center" Tab
+# Current Feature: Add relationship_active / relationship_passive to LeisRef API
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
-- New "Medias of my center" tab on `/multimedia/` (`filter_owner=center`), placed between "My medias" and "All medias"; "My medias" stays the default
-- `MultimediaListView.get_queryset` (`src/multimedia/views.py`): `center` filters `cooperative_center_code=additional_user_info(request)['user_cc']`; empty user CC → `.none()`; only when `restrict_by_user` (Media list)
-- `src/templates/multimedia/media_list.html`: new tab with active state + `paginator.count` badge; search form preserves `filter_owner=center` via hidden input
-- Status, search, thematic, collection, CC advanced filter, pagination and ordering keep working on the center tab
-- MediaType and MediaCollection lists unchanged
-- i18n: "Medias of my center" → pt_BR "Mídias do meu centro", es "Medios de mi centro" (`make dev_update_translations` / `make dev_compile_translations`)
-- Tests in `MultimediaListViewTest`: same-CC records from other users included, other CCs excluded, user without CC → empty, center + status filter; `make dev_test` green
-- Log written in `.ai/logs/`
+- `GET /api/leisref/` and `/api/leisref/{id}/` always include `relationship_active` and `relationship_passive` (`[]` when empty)
+- Each item is a JSON-encoded ISIS-style dict (like bibliographic `related_resource`) with `_i`, `_y`, `_n`, `_d`, `_a`, `_t`, `_w`; empty values dropped
+- `_i` = all label translations joined (present tense for active, past for passive); `_y` = act type translations joined; `_w` = `leisref.act.{id}`
+- Only relationships whose other act has status `-2` (Related) or `1` (Published) are included
+- Items ordered by `order`, then `id`; rows with a null other act are skipped
+- Passive `_y` uses `act_related.act_type` (correct value; the Solr index is not changed)
+- New tests in `LeisrefApiTests` (`src/api/tests.py`) pass via `make dev_test_app app=api`; existing leisref tests still pass
 
 ## Notes
 
-- Spec: [010-multimedia-list-my-center-tab.md](.ai/features/010-multimedia-list-my-center-tab.md)
-- Reference implementation: `filter_owner == 'center'` branch in `BiblioRefGenericListView.get_queryset` (`src/biblioref/views.py`) and tabs in `src/templates/biblioref/reference_list.html`
-- `Media.cooperative_center_code` is populated from the creator's profile `cc` by `src/log/middleware.py` on save — no data migration needed
-- Tab JS: `filter_owner(owner)` in `src/static/js/actions.js` submits the hidden `actions` form (already carries `filter_owner`, so ordering keeps the tab); pagination arrows `page()` submit the `search` form and "Go to page" is a separate form — both need the `center` hidden input
-- Use Makefile targets for all build/test/manage commands (CLAUDE.md)
-- Result 2026-11-30: implemented on `feature/multimedia-list-medias-of-my-center-tab`; `make dev_test` green (258 tests, 5 skipped; 5 new); `.po` kept to the 2 new entries only (makemessages churn discarded); pending: manual browser check
-- Log: [2026-11-30-multimedia-list-my-center-tab.md](.ai/logs/2026-11-30-multimedia-list-my-center-tab.md)
+- Spec: [011-leisref-api-relationships.md](.ai/features/011-leisref-api-relationships.md)
+- Implement in `LeisrefResource.dehydrate()` (`src/api/legislation.py`); add a `dict2json` helper that returns `str` (plain tastypie Serializer, not ISIS)
+- Use `select_related` + `act_referred__status__in` / `act_related__status__in` filters
+- Out of scope: `/api/leisref/search/` (Solr proxy), and the Solr index `prepare_relationship_passive` act_type bug (follow-up, needs reindex)
+- Intended difference: the index keeps relationships to non-public acts and only blanks their link; the API leaves them out entirely
 
 ## Detailed Plan
 
-[024-multimedia-list-my-center-tab.md](.ai/plans/024-multimedia-list-my-center-tab.md)
+[025-leisref-api-relationships.md](.ai/plans/025-leisref-api-relationships.md)
 
 ## History
 
@@ -65,3 +62,6 @@ Completed
 - 2026-11-11: Completed "Conditional Robots noindex for Staging" — commits `ee9d038f`, `0961f8f3` on `main`; follow-up `f439ca82` removed the header from `www-docs` (PR #1590)
 - 2026-11-30: Loaded "Multimedia List 'Medias of my center' Tab" — following spec [010-multimedia-list-my-center-tab.md](.ai/features/010-multimedia-list-my-center-tab.md)
 - 2026-11-30: Starting "Multimedia List 'Medias of my center' Tab" on `feature/multimedia-list-medias-of-my-center-tab` — following plan [024-multimedia-list-my-center-tab.md](.ai/plans/024-multimedia-list-my-center-tab.md)
+- 2026-11-30: Completed "Multimedia List 'Medias of my center' Tab" — `filter_owner=center` tab on `/multimedia/`; merged to `main` (PR #1594); merge commit `41e06353`; log [2026-11-30-multimedia-list-my-center-tab.md](.ai/logs/2026-11-30-multimedia-list-my-center-tab.md) (pending: manual browser check)
+- 2026-12-01: Loaded "Add relationship_active / relationship_passive to LeisRef API" — following spec [011-leisref-api-relationships.md](.ai/features/011-leisref-api-relationships.md)
+- 2026-12-01: Starting "Add relationship_active / relationship_passive to LeisRef API" on `feature/add-relationship-active-relationship-passive-to-leisref-api` — following plan [025-leisref-api-relationships.md](.ai/plans/025-leisref-api-relationships.md)
