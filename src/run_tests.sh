@@ -1,7 +1,7 @@
 #!/bin/bash
 # run tests for all apps
 
-APPS="main utils events multimedia biblioref leisref institution oer title thesaurus suggest classification error_reporting api"
+APPS="main utils events multimedia biblioref leisref institution oer title thesaurus suggest classification error_reporting reports api"
 
 for app in $APPS
 do

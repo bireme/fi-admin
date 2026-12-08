@@ -6,8 +6,8 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.views.generic.list import ListView
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.auth.models import User
-from django.db.models import Count, Q
-from django.db import connection
+from django.db.models import Count, Q, DateField
+from django.db.models.functions import Trunc
 
 from django.conf import settings
 
@@ -21,7 +21,7 @@ from title.models import Title, IndexRange, IndexCode
 from utils.views import CSVResponseMixin
 from biblioref.models import ReferenceAnalytic
 
-from datetime import datetime
+from datetime import datetime, timezone as dt_timezone
 
 class ReportsListView(LoginRequiredView, CSVResponseMixin, ListView):
     """
@@ -31,6 +31,9 @@ class ReportsListView(LoginRequiredView, CSVResponseMixin, ListView):
 
     template_name = 'reports/index.html'
     context_object_name = 'report_rows'
+
+    # set by get_queryset when the source model doesn't support the requested report/filter
+    combination_not_available = False
 
     def dispatch(self, *args, **kwargs):
         return super(ReportsListView, self).dispatch(*args, **kwargs)
@@ -51,6 +54,13 @@ class ReportsListView(LoginRequiredView, CSVResponseMixin, ListView):
         if report and source_name:
             source_ctype = ContentType.objects.get(model=source_name)
             source = source_ctype.model_class()
+
+            # reports 1-6 query the source model itself; reference/title have no thematic areas
+            source_has_thematics = 'thematics' in {f.name for f in source._meta.get_fields()}
+            if (report in ('1', '2', '3', '4', '5', '6') and not source_has_thematics
+                    and (filter_thematic or report == '5')):
+                self.combination_not_available = True
+                return []
 
             if report == '1':
                 user_data = additional_user_info(self.request)
@@ -123,15 +133,17 @@ class ReportsListView(LoginRequiredView, CSVResponseMixin, ListView):
                 else:
                     truncate_by = 'month'
 
-                truncate_date = connection.ops.date_trunc_sql(truncate_by, 'created_time')
-                source_list = source.objects.extra({truncate_by: truncate_date})
+                # UTC avoids CONVERT_TZ on MySQL (same as the old raw SQL); DateField keeps the
+                # template |date filter from shifting values to the local timezone
+                truncate_date = Trunc('created_time', truncate_by, output_field=DateField(), tzinfo=dt_timezone.utc)
+                source_list = source.objects.annotate(**{truncate_by: truncate_date})
 
                 if filter_status:
                     source_list = source_list.filter(status=filter_status)
                 if filter_created_by_cc:
                     source_list = source_list.filter(cooperative_center_code=filter_created_by_cc)
                 if filter_thematic:
-                    source_list = source_list.filter(thematics__thematic_area=filter_status)
+                    source_list = source_list.filter(thematics__thematic_area=filter_thematic)
 
                 order = "-{0}".format(truncate_by)
                 report_rows = source_list.values(truncate_by).annotate(total=Count('pk')).order_by(order)
@@ -255,5 +267,6 @@ class ReportsListView(LoginRequiredView, CSVResponseMixin, ListView):
         context['show_advaced_filters'] = show_advaced_filters
         context['title'] = u'export'
         context['params'] = self.request.GET
+        context['combination_not_available'] = self.combination_not_available
 
         return context

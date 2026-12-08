@@ -101,6 +101,8 @@
         </div>
     </div>
 
+    <div id="report_message"></div>
+
     {% if report_rows %}
         <div id="report_result">
             <table class='table'>
@@ -168,6 +170,12 @@
             <button class="btn btn-success" type="submit" name="export" value="csv">{% trans "Export CSV" %}</button>
             {% include "pagination_generic.html" %}
         </div>
+    {% elif combination_not_available %}
+
+        <div class="alert" style="margin-top: 30px">
+            <h2>{% trans "Combination (Source x Report / Filter) not available" %}</h2>
+        </div>
+
     {% elif params.report %}
 
         <div class="alert" style="margin-top: 30px">
@@ -201,11 +209,15 @@
             $('#report_form').submit(function(){
                 report_source = $("#report_source option:selected").val();
                 report_type = $("#report_type option:selected").val();
+                filter_thematic = $("select[name=filter_thematic]").val();
+                source_without_thematics = (report_source == 'reference' || report_source == 'title');
 
                 if ( (report_type == '7' && report_source != 'media') ||
-                     ( (report_source == 'reference' || report_source == 'title' ) && report_type == '5' ) ){
+                     ( source_without_thematics && report_type == '5' ) ||
+                     ( source_without_thematics && filter_thematic && ['1','2','3','4','6'].indexOf(report_type) >= 0 ) ){
 
-                    $("#report_result").html("<div class='well alert'><h2>{% trans "Combination (Source x Report / Filter) not available" %}</h2></div>");
+                    $("#report_result, #report_form > .alert").remove();
+                    $("#report_message").html("<div class='well alert'><h2>{% trans "Combination (Source x Report / Filter) not available" %}</h2></div>");
                     return false;
                 }
             });
