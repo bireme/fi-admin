@@ -4908,7 +4908,7 @@ msgstr "Ejecutar"
 #: templates/reports/index.html:88 templates/title/form_preview.html:466
 #: templates/title/title_form.html:541 title/models.py:327
 msgid "Year"
-msgstr ""
+msgstr "Año"
 
 #: templates/reports/index.html:126 title/models.py:40
 msgid "Current"
@@ -7416,6 +7416,26 @@ msgstr "Expandir menú"
 #: templates/dashboard/index.html
 msgid "Could not load this list. Try again."
 msgstr "No fue posible cargar esta lista. Inténtelo de nuevo."
+
+#: reports/views.py
+msgid "Total created"
+msgstr "Total creados"
+
+#: reports/views.py
+msgid "Total updated"
+msgstr "Total actualizados"
+
+#: reports/views.py
+msgid "Total"
+msgstr "Total"
+
+#: reports/views.py
+msgid "Month"
+msgstr "Mes"
+
+#: reports/views.py
+msgid "Journal"
+msgstr "Revista"
 
 #~ msgid "Incompatible with LILACS"
 #~ msgstr "Incompatible con LILACS"
