@@ -101,9 +101,10 @@ class CSVResponseMixin(object):
         Creates a CSV response if requested, otherwise returns the default
         template response.
         """
-        # Sniff if we need to return a CSV export
-        if 'csv' in self.request.GET.get('export', ''):
-            data = context['report_rows']
+        # Sniff if we need to return a CSV export (only when there are rows to export;
+        # otherwise fall back to the HTML page, which shows the empty/unavailable message)
+        data = context.get('report_rows')
+        if 'csv' in self.request.GET.get('export', '') and data:
             response = HttpResponse(content_type='text/csv')
             response['Content-Disposition'] = 'attachment; filename="%s.csv"' % slugify(context['title'])
 
