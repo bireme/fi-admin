@@ -37,6 +37,7 @@
                         <option value="event" {% if params.source == 'event' %}selected="true"{% endif %}>{% trans "Events" %}</option>
                         <option value="media" {% if params.source == 'media' %}selected="true"{% endif %}>{% trans "Multimedia" %}</option>
                         <option value="title" {% if params.source == 'title' %}selected="true"{% endif %}>{% trans "Journals" %}</option>
+                        <option value="act" {% if params.source == 'act' %}selected="true"{% endif %}>{% trans "Legislation" %}</option>
                     </select>
 
                     {% trans "Report" %}:
@@ -107,15 +108,9 @@
         <div id="report_result">
             <table class='table'>
                 <thead>
-                    {% if params.report == '10' %}
-                        {% for key, value in report_rows.0.items reversed %}
-                            <th>{% trans key|capfirst %}</th>
-                        {% endfor %}
-                    {% else %}
-                        {% for key, value in report_rows.0.items %}
-                            <th>{% trans key|capfirst %}</th>
-                        {% endfor %}
-                    {% endif %}
+                    {% for header in report_headers %}
+                        <th>{{ header }}</th>
+                    {% endfor %}
                 </thead>
                 <tbody>
                     {% for row in report_rows %}
@@ -145,6 +140,8 @@
                                         {{ value|date:"Y" }}
                                     {% elif params.report == '4' and key == 'month' %}
                                         {{ value|date:"m/Y" }}
+                                    {% elif params.source == 'act' and key == 'status' %}
+                                        {{ value|display_act_status }}
                                     {% elif params.source == 'reference' and key == 'status' %}
                                         {{ value|display_status }}
                                     {% elif key == 'status' %}

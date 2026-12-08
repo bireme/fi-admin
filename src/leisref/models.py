@@ -7,7 +7,7 @@ from django.db import models
 from utils.models import Generic
 from utils.fields import JSONField
 from main.choices import LANGUAGES_CHOICES
-from main.models import SourceLanguage
+from main.models import SourceLanguage, ResourceThematic
 from log.models import AuditLog
 from classification.models import Relationship
 from django.template.defaultfilters import date as _date
@@ -564,6 +564,8 @@ class Act(Generic, AuditLog):
 
     # classification
     collection = GenericRelation(Relationship)
+    # thematic areas (stored by ResourceThematicFormSet); enables thematics__ lookups (e.g. reports)
+    thematics = GenericRelation(ResourceThematic)
 
 
     def status_label(self):

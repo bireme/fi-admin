@@ -10,6 +10,7 @@ from django.db.models import Count, Q, DateField
 from django.db.models.functions import Trunc
 
 from django.conf import settings
+from django.utils.translation import gettext_lazy as _
 
 from utils.views import LoginRequiredView, SuperUserRequiredView
 from utils.context_processors import additional_user_info
@@ -22,6 +23,29 @@ from utils.views import CSVResponseMixin
 from biblioref.models import ReferenceAnalytic
 
 from datetime import datetime, timezone as dt_timezone
+
+# translatable headers of the report table, keyed by the report row keys
+REPORT_COLUMN_LABELS = {
+    'user': _('User'),
+    'total_created': _('Total created'),
+    'total_updated': _('Total updated'),
+    'total': _('Total'),
+    'cooperative_center_code': _('Cooperative center'),
+    'year': _('Year'),
+    'month': _('Month'),
+    'thematic': _('Thematic area'),
+    'status': _('Status'),
+    'collection': _('Collection'),
+    'shortened_title': _('Shortened title'),
+    'indexer_cc_code': _('Indexer center code'),
+    'editor_cc_code': _('Editor code'),
+    'country__name': _('Country'),
+    'issn': _('ISSN'),
+    'source__title_serial': _('Journal'),
+    'num_pending': _('Pending'),
+    'indexer_cc': _('Indexer center code'),
+}
+
 
 class ReportsListView(LoginRequiredView, CSVResponseMixin, ListView):
     """
@@ -268,5 +292,15 @@ class ReportsListView(LoginRequiredView, CSVResponseMixin, ListView):
         context['title'] = u'export'
         context['params'] = self.request.GET
         context['combination_not_available'] = self.combination_not_available
+
+        # table headers in the same order as the row cells (report 10 renders them reversed)
+        report_headers = []
+        report_rows = context.get('report_rows')
+        if report_rows:
+            keys = list(report_rows[0].keys())
+            if report == '10':
+                keys.reverse()
+            report_headers = [REPORT_COLUMN_LABELS.get(key, key) for key in keys]
+        context['report_headers'] = report_headers
 
         return context

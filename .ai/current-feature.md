@@ -1,4 +1,4 @@
-# Current Feature: Reports — thematic filter on sources without thematic areas
+# Current Feature: Reports — add Legislation as a source
 
 ## Status
 
@@ -6,29 +6,29 @@ Completed
 
 ## Goals
 
-- `/reports/` with Bibliographic Record (`reference`) or Journals (`title`) + Thematic area filter, reports 1–6, returns HTTP 200 with "Combination (Source x Report / Filter) not available" instead of a 500 `FieldError`
-- Report 5 with `reference`/`title` shows the same message server-side (works without JS)
-- Resources, Events and Multimedia + Thematic area filter still filter correctly in reports 1, 2, 3, 4, 6
-- Reports 3/4 (by Entry Year/Month) work again on Django 5.2 (no `TypeError` from `date_trunc_sql`) and filter by `filter_thematic`, not `filter_status` (bug fix at `src/reports/views.py:134`)
-- JS submit guard blocks `reference`/`title` when a thematic area is selected
-- `?export=csv` with no rows returns the HTML page instead of raising `IndexError`
-- New tests in `src/reports/tests.py` pass via `make dev_test_app app=reports`; `make dev_test` stays green
+- "Legislation" (`act`) is the last option of the Reports Source dropdown and stays selected after submit
+- `Act` gets `thematics = GenericRelation(ResourceThematic)`, with no new migration for `leisref`
+- Legislation + reports 1, 2, 3, 4, 6 return HTTP 200 with correct counts
+- Legislation + report 5 lists the totals per thematic area
+- Legislation + Thematic area filter restricts results in reports 1, 2, 3, 4, 6
+- Report 6 for Legislation shows Act labels (Related/Draft/Published/Refused/Deleted) through a new `display_act_status` filter
+- Report 7 is still blocked for Legislation by the JS guard
+- Deleting an Act still works and removes its `ResourceThematic` rows
+- New tests pass with `make dev_test_app app=reports` and `app=leisref`; `make dev_test` stays green
 
 ## Notes
 
-- Spec: [012-reports-thematic-filter-unsupported-source.md](.ai/features/012-reports-thematic-filter-unsupported-source.md)
-- Detect support from the model: `'thematics' in {f.name for f in source._meta.get_fields()}`; no hardcoded source list
-- Guard applies only to reports that use the source model (1–6); reports 7–10 use fixed models and are unchanged
-- When unsupported: set `self.combination_not_available = True`, return `[]` without querying, expose it in `get_context_data`; template shows the alert instead of "No data for these criteria"
-- `CSVResponseMixin` (`src/utils/views.py`): only use the CSV branch when `report_rows` is not empty
-- No new i18n strings; reuse "Combination (Source x Report / Filter) not available"
-- Dev DB is MyISAM: build test fixtures in `setUp`, don't rely on rollback
-- Reports 3/4 also crash on Django 5.2 (`date_trunc_sql` old 2-arg call → `TypeError`); replace `.extra()` with `Trunc(..., output_field=DateField(), tzinfo=UTC)`
-- Out of scope: adding thematics to `Reference`/`Title`; other source x filter combinations (log as follow-ups if found)
+- Spec: [013-reports-legislation-source.md](.ai/features/013-reports-legislation-source.md)
+- Acts already save thematic areas in `ResourceThematic` (`src/leisref/forms.py:196`). Only the GenericRelation is missing, so once it is added the spec 012 guard (`source_has_thematics`) treats Act as a source with thematics.
+- The JS submit guard stays unchanged (`reference`/`title` only).
+- The Status filter dropdown stays unchanged (no "Related" -2 option).
+- The dev DB is MyISAM, so build fixtures in `setUp`. Use `baker` for `Act`, following `make_act` in `src/api/tests.py:243`.
+- `make dev_makemigrations_check app=leisref` already exists for the no-migration check.
+- `ActDeleteView` already deletes `ResourceThematic` explicitly; the cascade only matters for admin/shell deletes.
 
 ## Detailed Plan
 
-[026-reports-thematic-filter-unsupported-source.md](.ai/plans/026-reports-thematic-filter-unsupported-source.md)
+[027-reports-legislation-source.md](.ai/plans/027-reports-legislation-source.md)
 
 ## History
 
@@ -72,3 +72,7 @@ Completed
 - 2026-12-08: Completed "Add relationship_active / relationship_passive to LeisRef API" — merged to `main` (PR #1596); merge commit `3749b46d`
 - 2026-12-08: Loaded "Reports — thematic filter on sources without thematic areas" — following spec [012-reports-thematic-filter-unsupported-source.md](.ai/features/012-reports-thematic-filter-unsupported-source.md)
 - 2026-12-08: Starting "Reports — thematic filter on sources without thematic areas" on `feature/reports-thematic-filter-on-sources-without-thematic-areas` — following plan [026-reports-thematic-filter-unsupported-source.md](.ai/plans/026-reports-thematic-filter-unsupported-source.md)
+- 2026-12-08: Completed "Reports — thematic filter on sources without thematic areas" — `reference`/`title` + thematic filter/report 5 show "Combination not available" instead of a 500; reports 3/4 fixed for Django 5.2 (`Trunc`) and `filter_thematic`; CSV export with no rows renders HTML; merged to `main` (commit `6ef76a97`, merge `111ea211`); log [2026-12-08-reports-thematic-filter-unsupported-source.md](.ai/logs/2026-12-08-reports-thematic-filter-unsupported-source.md) (pending: manual browser check)
+- 2026-12-08: Loaded "Reports — add Legislation as a source" — following spec [013-reports-legislation-source.md](.ai/features/013-reports-legislation-source.md)
+- 2026-12-08: Starting "Reports — add Legislation as a source" on `feature/reports-add-legislation-as-a-source` — following plan [027-reports-legislation-source.md](.ai/plans/027-reports-legislation-source.md)
+- 2026-12-08: "Reports — add Legislation as a source" implemented on `feature/reports-add-legislation-as-a-source` (uncommitted); log [2026-12-08-reports-legislation-source.md](.ai/logs/2026-12-08-reports-legislation-source.md) (pending: manual browser check)

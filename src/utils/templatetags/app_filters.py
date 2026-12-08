@@ -158,6 +158,14 @@ def display_status(status):
     return status_info['label']
 
 
+@register.filter
+def display_act_status(status):
+    # local import: avoid app-loading cycles (utils is imported by leisref)
+    from leisref.models import STATUS_CHOICES
+
+    return dict(STATUS_CHOICES).get(status, status)
+
+
 @register.filter()
 def log_json_changes(obj):
     log_str = ''
