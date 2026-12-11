@@ -135,6 +135,37 @@ class LeisRefTest(BaseTestCase):
         # check if cooperative center code is set from user profile (admin = BR1.1)
         self.assertEqual(Act.objects.all()[0].cooperative_center_code, "BR1.1")
 
+    def test_add_act_with_multiple_thematic_areas(self):
+        """
+        Tests create act with more than one thematic area. Rows added by the
+        "Add thematic area" button only clone the visible fields of the row,
+        so no status is posted for them.
+        """
+        self.login_admin()
+        thematic_area2 = ThematicArea.objects.create(acronym='LISBR1.2', name='Teste 2')
+
+        form_data = complete_form_data(self.scope_region.id, self.act_type.id,
+                                       self.thematic_area.id)
+        prefix = 'main-resourcethematic-content_type-object_id'
+        del form_data['{0}-0-status'.format(prefix)]
+        form_data.update({
+            '{0}-TOTAL_FORMS'.format(prefix): '2',
+            '{0}-1-thematic_area'.format(prefix): str(thematic_area2.id),
+        })
+
+        response = self.client.post('/legislation/new', form_data, follow=True)
+        self.assertRedirects(response, '/legislation/')
+
+        act = Act.objects.get(title='Ato de teste')
+        act_ct = ContentType.objects.get_for_model(Act)
+        thematics = ResourceThematic.objects.filter(object_id=act.id, content_type=act_ct)
+        self.assertEqual(
+            set(thematics.values_list('thematic_area_id', flat=True)),
+            {self.thematic_area.id, thematic_area2.id}
+        )
+        # thematic areas of legislation are always admitted
+        self.assertTrue(all(t.status == 1 for t in thematics))
+
     def test_edit_act(self):
         """
         Tests edit act
