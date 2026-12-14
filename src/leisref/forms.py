@@ -95,14 +95,18 @@ class ActForm(forms.ModelForm):
 
 
 class ThematicForm(forms.ModelForm):
+    # status is intentionally not a form field (excluded in the formset): a hidden
+    # status input is rendered outside the formset row, so rows added by the
+    # "Add thematic area" button would be posted without it and fail validation.
 
-    status = forms.IntegerField(widget=forms.HiddenInput(), initial=1)
-
-    def save(self, *args, **kwargs):
+    def save(self, commit=True):
         obj = super(ThematicForm, self).save(commit=False)
-        # for legislation default value for descriptor is admited
+        # for legislation default value for thematic area is admitted
         obj.status = 1
-        obj.save()
+        if commit:
+            obj.save()
+
+        return obj
 
 
 class AttachmentForm(forms.ModelForm):
