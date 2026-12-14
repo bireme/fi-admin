@@ -11,6 +11,8 @@ TAG_LATEST=$(IMAGE_NAME):latest
 COMPOSE_FILE_DEV=docker-compose-dev.yml
 COMPOSE_FILE_API=docker-compose-api.yml
 
+package ?=
+
 ## variable used in docker-compose for tag the build image
 export IMAGE_TAG=$(IMAGE_NAME):$(APP_VERSION)
 
@@ -60,7 +62,7 @@ dev_lock:
 
 ## uv: upgrade src/uv.lock to the newest versions allowed by src/pyproject.toml
 ## (all packages, or one with: make dev_lock_upgrade package=django)
-dev_lock_upgrade:
+dev_update:
 	@docker compose -f $(COMPOSE_FILE_DEV) run --rm --no-deps fi_admin env -u UV_FROZEN uv lock $(if $(package),--upgrade-package $(package),--upgrade)
 
 ## uv: sync src/.venv with src/uv.lock (never run uv sync on the host: the venv is musl/Alpine)
